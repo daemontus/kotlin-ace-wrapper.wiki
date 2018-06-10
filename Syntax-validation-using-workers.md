@@ -1,6 +1,6 @@
-In order to perform syntax checking in Ace, you typically need a web worker which will do the heavy lifting asynchronously in the background. Ace provides web workers for several programming languages, but building a custom worker is not exactly simple, because you have to integrate it into Ace and then build it from source.
+In order to perform syntax checking in Ace, you typically need a web worker which will do the heavy lifting asynchronously in the background. Ace provides web workers for several programming languages, but building a custom worker is not exactly simple, because you have to integrate it into Ace and then build it from source. This is straightforward for Javascript workers, but integrating into Kotlin pipeline can be difficult.
 
-To make this process a little more accessible, the worker module provides the necessary Ace classes in a separate javascript file, which you simply load before your main worker script. This will give you access to the standard Ace classes like `Mirror` and `Document` which you can use to communicate with the editor.
+To make this process a little more accessible, the worker module provides the necessary Ace classes in a separate Javascript file, which you simply load before your main worker script. This will give you access to the standard Ace classes like `Mirror` and `Document` which you can use to communicate with the editor.
 
 ### Project structure
 
@@ -45,7 +45,7 @@ fun main(args: Array<String>) {
 
 The full example is again included in the [demo module](https://github.com/daemontus/kotlin-ace-wrapper/blob/master/demo-worker/src/main/kotlin/DemoWorker.kt). Note that here, we perform a very simple task (checking the parenthesis match), so we don't have any common module.
 
-> WARNING: The data you send using `sender.emit` will be serialised and deserialised in order to move it between the contexts. Kotlin's meta-information about classes will be lost during this process. Therefore, you can only send primitive types (including Arrays) if you want to preserve type safety. You can also send structured data, but you have to treat the data as `dynamic` objects in your web module because the type info is missing.
+> WARNING: The data you send using `sender.emit` will be serialised and deserialised in order to move it between contexts. Kotlin's meta-information about classes will be lost during this process. Therefore, you can only send primitive types (including Arrays) if you want to preserve type safety. You can also send structured data, but you have to treat the data as `dynamic` objects in your web module because the type info is missing.
 
 ### Starting a web worker
 
@@ -86,3 +86,19 @@ client.on<WorkerClient.Event<Boolean>>("isValid") { event ->
    if (event.data) ... // do something
 }
 ```
+
+Remember that after deserialisation, only Javascript fields are preserved (all methods or getters/setters are lost). You can therefore safely transfer only primitive data types (and arrays). However, you can always treat your data as `dynamic` objects on the receiving end. Just make sure the fields have a specified `JsName`.
+
+Alternatively, you can also use external interfaces to give the illusion of type safety. While this approach still isn't completely safe, it reduces the room for error and allows you to write code like this:
+
+```
+sender.emit("errors", arrayOf(makeGutterAnnotation(1, text="foo"), makeGutterAnnotation(2, text="goo")))
+
+client.on<WorkerClient.Event<Array<GutterAnnotation>>("errors") { event -> 
+   session.setAnnotations(event.data)
+}
+```
+
+The whole process relies on the implementation of `makeGutterAnnotation` which, instead of creating a gutter annotation directly, creates an anonymous object which is then cast to gutter annotation. This ensures that the
+important properties are created as fields instead of getters and the object can be safely serialised and
+deserialised. You can see the implementation [here](https://github.com/daemontus/kotlin-ace-wrapper/blob/master/ace-common/src/main/kotlin/ace/GutterAnnotation.kt).
