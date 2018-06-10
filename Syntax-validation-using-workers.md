@@ -71,6 +71,8 @@ override fun createWorker(session: EditSession): WorkerClient? {
 
 This will load the given JS files and then start a worker with class name "DemoWorker" (assuming it is properly registered).
 
+> NOTE: You can use something like `window.location.href.replace(Regex("[^/]*\$"), "")` to get your current path and then append relative urls of each script to this path. For example `"$path/lib/kotlin.js"`.
+
 ### Communication
 
 In order to listen to events sent from the worker context, you simply need to listen to events emitted on the corresponding `WorkerClient`. Ace will also wrap your data into a custom event object, which is described by the `WorkerClient.Event` interface:
