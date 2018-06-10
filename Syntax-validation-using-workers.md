@@ -1,10 +1,10 @@
-In order to perform syntax checking in Ace, you typically need a web worker which will do the heavy lifting asynchronously in the background. Ace provides several web workers for some common languages, but building a custom worker is not exactly simple, because you have to integrate it into Ace and then build it from source.
+In order to perform syntax checking in Ace, you typically need a web worker which will do the heavy lifting asynchronously in the background. Ace provides web workers for several programming languages, but building a custom worker is not exactly simple, because you have to integrate it into Ace and then build it from source.
 
 To make this process a little more accessible, the worker module provides the necessary Ace classes in a separate javascript file, which you simply load before your main worker script. This will give you access to the standard Ace classes like `Mirror` and `Document` which you can use to communicate with the editor.
 
 ### Project structure
 
-Remember that the worker always runs in a separate context and therefore you should not mix worker and web code in one module (you can include it, but only as a runtime dependency). What you need to do is to create one module with your worker code and then another for your web related code. If you have some code you want to share between those two (such as parser or tokenizer), put it into a separate module, ending up with a structure similar to this:
+Remember that the worker always runs in a separate context and therefore you should not mix worker and web code in one module (you can include it, but only as a runtime dependency). What you need to do is to create one module with your worker code and then another for your web related code. If you have some code you want to share between those two (such as the parser or the tokenizer), put it into a separate module, ending up with a structure similar to this:
 
 ```
 common:
@@ -18,7 +18,7 @@ my-web:
    runtime my-worker
 ```
 
-The full example of how to build your worker related classes is in the [demo](https://github.com/daemontus/kotlin-ace-wrapper/tree/master/demo) and [demo-worker](https://github.com/daemontus/kotlin-ace-wrapper/tree/master/demo-worker) modules.
+The full example of how to set-up your worker related classes is in the [demo](https://github.com/daemontus/kotlin-ace-wrapper/tree/master/demo) and [demo-worker](https://github.com/daemontus/kotlin-ace-wrapper/tree/master/demo-worker) modules.
 
 > WARNING: Unfortunately, due to the way Ace handles workers, this approach does not work in pure static html files, because the worker is started as a blob and cannot access the dependencies using relative paths or file paths. Therefore, in order to use workers created using this method, you will have to serve them using a web server. Of course, for testing, you can use a local web server, the only restriction is that each dependency needs an absolute url.
 
@@ -57,7 +57,30 @@ override fun createWorker(session: EditSession): WorkerClient? {
       workerClassName = "DemoWorker", // the name of your worker class
       workerInitUrl = "http://.../worker-init.js" // path to the worker-init.js script
       dependencies = arrayOf(
-       )
+         "http://.../kotlin.js",       // first, load Kotlin   
+         "http://.../ace-classes.js",  // then load Ace worker bundle
+         "http://.../ace-common.js",   // wrapper for common classes
+         "http://.../ace-worker.js",   // wrapper for worker-specific classes
+         "http://.../my-worker.js",    // your custom worker
+      )
    )
+   client.attachToDocument(session.getDocument())
+   return client
+}
+```
+
+This will load the given JS files and then start a worker with class name "DemoWorker" (assuming it is properly registered).
+
+### Communication
+
+In order to listen to events sent from the worker context, you simply need to listen to events emitted on the corresponding `WorkerClient`. Ace will also wrap your data into a custom event object, which is described by the `WorkerClient.Event` interface:
+
+```
+// In worker context:
+sender.emit("isValid", true)
+
+// In main context:
+client.on<WorkerClient.Event<Boolean>>("isValid") { event -> 
+   if (event.data) ... // do something
 }
 ```
