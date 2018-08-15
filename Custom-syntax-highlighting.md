@@ -14,7 +14,7 @@ sealed class CustomToken : Tokenizer.Token {
 }
 ```
 
-A more advanced example of the token structure can be also found in the [demo module](https://github.com/daemontus/kotlin-ace-wrapper/blob/master/demo/src/main/kotlin/DemoToken.kt).
+A more advanced example of the token structure can be also found in the [demo module](https://github.com/daemontus/kotlin-ace-wrapper/blob/master/demo-web/src/main/kotlin/DemoToken.kt).
 
 ### Tokenizer
 
@@ -29,7 +29,7 @@ object CustomTokenizer : Tokenizer<CustomToken, Unit>(null /* no rules */) {
 }
 ```
 
-Again, a full example is available in the [demo module](https://github.com/daemontus/kotlin-ace-wrapper/blob/master/demo/src/main/kotlin/DemoTokenizer.kt).
+Again, a full example is available in the [demo module](https://github.com/daemontus/kotlin-ace-wrapper/blob/master/demo-web/src/main/kotlin/DemoTokenizer.kt).
 
 Note that if you want to use the same tokenizer on both backend and frontend, you'll have to create a pure Kotlin class which you then delegate to:
 ```
