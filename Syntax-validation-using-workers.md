@@ -1,26 +1,35 @@
 In order to perform syntax checking in Ace, you typically need a web worker which will do the heavy lifting asynchronously in the background. Ace provides web workers for several programming languages, but building a custom worker is not exactly simple, because you have to integrate it into Ace and then build it from source. This is straightforward for Javascript workers, but integrating into Kotlin pipeline can be difficult.
 
-To make this process a little more accessible, the worker module provides the necessary Ace classes in a separate Javascript file, which you simply load before your main worker script. This will give you access to the standard Ace classes like `Mirror` and `Document` which you can use to communicate with the editor.
+To make this process a little more accessible, the worker module provides the necessary Ace classes in a separate Javascript file, which webpack loads before your main worker script. This gives you access to the standard Ace classes like `Mirror` and `Document` which you can use to communicate with the editor.
 
 ### Project structure
 
-Remember that the worker always runs in a separate context and therefore you should not mix worker and web code in one module (you can include it, but only as a runtime dependency). What you need to do is to create one module with your worker code and then another for your web related code. If you have some code you want to share between those two (such as the parser or the tokenizer), put it into a separate module, ending up with a structure similar to this:
+Remember that the worker always runs in a separate context and therefore you should not mix worker and web code in one module. What you need to do is to create one module with your worker code and then another for your web related code. If you have some code you want to share between those two (such as the parser or the tokenizer), put it into a separate module (ideally, this is a pure Kotlin module, so that you can then use it on backend too), ending up with a structure similar to this:
 
 ```
-common:
+common: (pure Kotlin)
    depends on whatever you need...
-my-worker:
+my-worker: (Kotlin/JS)
    implementation common
-   implementation ace-worker
-my-web:
+   implementation kotlin-ace-worker
+my-web: (Kotlin/JS)
    implementation common
-   implementation ace-web
-   runtime my-worker
+   implementation kotlin-ace-web
 ```
 
-The full example of how to set-up your worker related classes is in the [demo](https://github.com/daemontus/kotlin-ace-wrapper/tree/master/demo) and [demo-worker](https://github.com/daemontus/kotlin-ace-wrapper/tree/master/demo-worker) modules.
+Finally, we have to tell webpack that the worker module will be running as a web worker and so the Ace classes should not be loaded from the web implementation. This is done using a custom [config file](https://github.com/daemontus/kotlin-ace-wrapper/blob/master/demo-worker/webpack.config.js):
 
-> WARNING: Unfortunately, due to the way Ace handles workers, this approach does not work in pure static html files, because the worker is started as a blob and cannot access the dependencies using relative paths or file paths. Therefore, in order to use workers created using this method, you will have to serve them using a web server. Of course, for testing, you can use a local web server, the only restriction is that each dependency needs an absolute url.
+```
+var config = {
+   ...
+   "target": "webworker",
+   ...
+};
+```
+
+The full example of how to set-up your worker related classes is in the [demo](https://github.com/daemontus/kotlin-ace-wrapper/tree/master/demo-web) and [demo-worker](https://github.com/daemontus/kotlin-ace-wrapper/tree/master/demo-worker) modules.
+
+> Note that Ace starts web workers as blob, so if you want to reference some other dependencies/scripts in your worker module, you have to bundle them together (preferred, shown in the demo), or load them using a fully quantified URL (this can't be used if you are running the editor as a local file://).
 
 ### Creating a web worker
 
@@ -45,33 +54,21 @@ fun main(args: Array<String>) {
 
 The full example is again included in the [demo module](https://github.com/daemontus/kotlin-ace-wrapper/blob/master/demo-worker/src/main/kotlin/DemoWorker.kt). Note that here, we perform a very simple task (checking the parenthesis match), so we don't have any common module.
 
-> WARNING: The data you send using `sender.emit` will be serialised and deserialised in order to move it between contexts. Kotlin's meta-information about classes will be lost during this process. Therefore, you can only send primitive types (including Arrays) if you want to preserve type safety. You can also send structured data, but you have to treat the data as `dynamic` objects in your web module because the type info is missing.
+> WARNING: The data you send using `sender.emit` will be serialised and deserialised in order to move it between contexts. Kotlin's meta-information about classes will be lost during this process. Therefore, you can only send primitive types (including Arrays) if you want to preserve type safety. You can also send structured data, but you have to treat the data as `dynamic` objects in your web module because the type info is missing, so Kotlin can't perform safe casts on it.
 
 ### Starting a web worker
 
-To start the worker, you have to override the `createWorker` method in your custom `TextMode` and create a `WorkerClient` which will run and communicate with our worker. In order to safely load all the dependencies, the worker module provides a `worker-init.js` file, which will load all dependencies sent using the `importScripts` parameter of `WorkerClient`. To make this process more intuitive, there is a convenience method named `startWorkerClient` which you can use:
+To start the worker, you have to override the `createWorker` method in your custom `TextMode` and create a `WorkerClient` which will run and communicate with our worker. To make this process more intuitive, there is a convenience method named `startWorkerFromBundle` which you can use to start a worker created as a webpack bundle:
 
 ```
 override fun createWorker(session: EditSession): WorkerClient? {
-   val client = startWorkerClient(
-      workerClassName = "DemoWorker", // the name of your worker class
-      workerInitUrl = "http://.../worker-init.js" // path to the worker-init.js script
-      dependencies = arrayOf(
-         "http://.../kotlin.js",       // first, load Kotlin   
-         "http://.../ace-classes.js",  // then load Ace worker bundle
-         "http://.../ace-common.js",   // wrapper for common classes
-         "http://.../ace-worker.js",   // wrapper for worker-specific classes
-         "http://.../my-worker.js",    // your custom worker
-      )
-   )
-   client.attachToDocument(session.getDocument())
+   // start client
+   val client = startWorkerFromBundle("DemoWorker", "worker.bundle.js")
    return client
 }
 ```
 
-This will load the given JS files and then start a worker with class name "DemoWorker" (assuming it is properly registered).
-
-> NOTE: You can use something like `window.location.href.replace(Regex("[^/]*\$"), "")` to get your current path and then append relative urls of each script to this path. For example `"$path/lib/kotlin.js"`.
+This will load the given JS bundle and then start a worker with class name "DemoWorker" (assuming it is properly registered).
 
 ### Communication
 
