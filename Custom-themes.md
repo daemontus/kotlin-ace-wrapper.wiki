@@ -29,6 +29,6 @@ object CustomTheme : Theme {
 
 Once the theme is registered, apply the theme by calling `editor.setTheme(CustomTheme.id)`.
 
-A simple theme inspired by the IntelliJ Darcula theme is shown in the [demo module](https://github.com/daemontus/kotlin-ace-wrapper/blob/master/demo/src/main/kotlin/DemoTheme.kt#L12).
+A simple theme inspired by the IntelliJ Darcula theme is shown in the [demo module](https://github.com/daemontus/kotlin-ace-wrapper/blob/master/demo-web/src/main/kotlin/DemoTheme.kt).
 
 Remember that you can also define the CSS rules using some Kotlin DSL library, such as [Aza-Kotlin-CSS](https://github.com/olegcherr/Aza-Kotlin-CSS).
